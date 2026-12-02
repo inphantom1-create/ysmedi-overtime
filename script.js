@@ -72,7 +72,7 @@ function loadSubWorkDays() {
     .catch(() => {});
 }
 
-const APP_VERSION = 'v8.9.2';
+const APP_VERSION = 'v8.10.0';
 function updateVersionLabel() {
   const el = document.getElementById('app-version');
   if (el) el.textContent = `${APP_VERSION} · 대체근무일 ${_subWorkDays.length}건 적용`;
@@ -164,6 +164,18 @@ function toggleOtCheck() {
   box.className  = _otChecked ? 'chk-box on'  : 'chk-box off';
   lbl.className  = _otChecked ? 'chk-label on': 'chk-label off';
   sub.className  = _otChecked ? 'chk-sub on'  : 'chk-sub off';
+  calcOvertime();
+}
+
+/* 유연근무 토글 */
+let _flexChecked = false;
+function toggleFlexCheck() {
+  _flexChecked = !_flexChecked;
+  const on = _flexChecked ? 'on' : 'off';
+  document.getElementById('flex-card').className = `chk-card ${on}`;
+  document.getElementById('chk-flex').className  = `chk-box ${on}`;
+  document.getElementById('lbl-flex').className  = `chk-label ${on}`;
+  document.getElementById('sub-flex').className  = `chk-sub ${on}`;
   calcOvertime();
 }
 
@@ -549,7 +561,28 @@ function calcOvertime() {
   const lunchDeduct  = isHalfDay ? 0 : overlap(s, e, LUNCH_START, LUNCH_END);
   const dinnerDeduct = hasDinner ? overlap(s, e, DIN_START, DIN_END) : 0;
   const actualWork   = Math.max(0, totalWork - lunchDeduct - dinnerDeduct);
-  const basePure     = baseWork - lunchDeduct;
+  let   basePure     = baseWork - lunchDeduct;
+
+  // 유연근무: 정규 근무를 출근시간부터 시작. 정규 소정시간 = 8시간 − 휴가(반차 4시간, 반반차 2시간)
+  const flexRow = document.getElementById('flex-row');
+  const baseLabel = document.getElementById('base-label');
+  const baseValue = document.getElementById('base-value');
+  if (_flexChecked) {
+    const leave   = attendance === '반차' ? 240 : (attendance === '반반차' ? 120 : 0);
+    const regular = 480 - leave;
+    basePure = regular;
+    let regEnd = s + regular;
+    if (!isHalfDay && s < LUNCH_END && regEnd > LUNCH_START) regEnd += Math.max(0, LUNCH_END - Math.max(s, LUNCH_START));
+    const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2,'0') + ':' + String(m % 60).padStart(2,'0');
+    baseLabel.textContent = '유연 정규 근무';
+    baseValue.textContent = `${startVal} ~ ${hhmm(regEnd)}`;
+    document.getElementById('flex-regular').textContent = minToLabel(regular);
+    flexRow.style.display = 'flex';
+  } else {
+    baseLabel.textContent = '기본 근무';
+    baseValue.textContent = '08:30 ~ 17:30';
+    flexRow.style.display = 'none';
+  }
 
   document.getElementById('actual-display').textContent = minToLabel(actualWork);
   window._actualLabel = minToLabel(actualWork);
@@ -652,6 +685,7 @@ async function submitForm() {
     endTime:    document.getElementById('end-time').value,
     attendance: getAttendance(),
     dinner:     _dinnerChecked ? 'Y' : 'N',
+    flex:       _flexChecked ? 'Y' : 'N',
     actualWork: window._actualLabel   || '0시간 0분',
     overtime:   window._overtimeLabel || '0시간 0분',
     reason:     document.getElementById('reason').value.trim(),
@@ -791,6 +825,8 @@ function resetForm() {
   if (_otChecked) toggleOtCheck();
   // 저녁식사 off 초기화
   if (_dinnerChecked) toggleDinnerCheck();
+  // 유연근무 off 초기화
+  if (_flexChecked) toggleFlexCheck();
   document.getElementById('att-none').checked = true;
   document.getElementById('reason').value     = '';
   document.getElementById('char-count').textContent = '0 / 500';
@@ -827,7 +863,7 @@ function adminLogout() { _adminLoggedIn = false; _adminData = []; showPage('form
 async function fetchAdminData() {
   if (!_adminLoggedIn) return;
   document.getElementById('admin-tbody').innerHTML =
-    '<tr><td colspan="12" style="text-align:center;padding:20px;">조회 중...</td></tr>';
+    '<tr><td colspan="13" style="text-align:center;padding:20px;">조회 중...</td></tr>';
   document.getElementById('admin-table-wrap').style.display = 'block';
   document.getElementById('no-data').style.display          = 'none';
   document.getElementById('summary-card').style.display     = 'none';
@@ -874,6 +910,7 @@ function renderAdminTable(data) {
       <td>${row.endTime    || ''}</td>
       <td>${row.attendance || '-'}</td>
       <td>${row.dinner === 'Y' ? '✓' : '-'}</td>
+      <td>${row.flex === 'Y' ? '✓' : '-'}</td>
       <td>${row.actualWork || ''}</td>
       <td style="color:#1B6FE8;font-weight:600;">${row.overtime || ''}</td>
       <td class="reason-cell" title="${(row.reason||'').replace(/"/g,'&quot;')}">${row.reason||''}</td>
@@ -934,11 +971,11 @@ async function confirmDelete() {
 
 function downloadCSV() {
   if (!_adminData.length) { showToast('다운로드할 데이터가 없습니다.', 'error'); return; }
-  const headers = ['신청일시','이름','직무','근무날짜','출근','퇴근','근태','저녁','실근무','시간외근무','사유'];
+  const headers = ['신청일시','이름','직무','근무날짜','출근','퇴근','근태','저녁','유연근무','실근무','시간외근무','사유'];
   const rows = _adminData.map(r => [
     `"${r.appliedAt||''}"`, `"${r.name||''}"`,       `"${r.job||''}"`,
     `"${r.workDate||''}"`,  `"${r.startTime||''}"`,  `"${r.endTime||''}"`,
-    `"${r.attendance||''}"`,`"${r.dinner==='Y'?'예':'아니오'}"`,
+    `"${r.attendance||''}"`,`"${r.dinner==='Y'?'예':'아니오'}"`,`"${r.flex==='Y'?'예':'아니오'}"`,
     `"${r.actualWork||''}"`,`"${r.overtime||''}"`,
     `"${(r.reason||'').replace(/"/g,'""')}"`,
   ].join(','));
