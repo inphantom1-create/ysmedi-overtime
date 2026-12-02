@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="시간외근무" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="style.css?v=8.9.1" />
+  <link rel="stylesheet" href="style.css?v=8.10.0" />
 </head>
 <body>
 <div id="app">
@@ -129,6 +129,17 @@
           </div>
         </div>
 
+        <!-- 유연근무 체크 -->
+        <div class="chk-card off" id="flex-card" onclick="toggleFlexCheck()">
+          <div class="chk-inner">
+            <div class="chk-box off" id="chk-flex"></div>
+            <div class="chk-text">
+              <span class="chk-label off" id="lbl-flex">유연근무</span>
+              <span class="chk-sub off" id="sub-flex">체크 시 출근시간부터 정규 근무로 계산</span>
+            </div>
+          </div>
+        </div>
+
         <!-- 시간외 근무 체크 -->
         <div class="chk-card off" id="ot-card" onclick="toggleOtCheck()">
           <div class="chk-inner">
@@ -155,8 +166,12 @@
       <!-- 자동 계산 결과 -->
       <div class="card card-result">
         <div class="result-row">
-          <span class="result-label">기본 근무</span>
-          <span class="result-value">08:30 ~ 17:30</span>
+          <span class="result-label" id="base-label">기본 근무</span>
+          <span class="result-value" id="base-value">08:30 ~ 17:30</span>
+        </div>
+        <div class="result-row" id="flex-row" style="display:none;">
+          <span class="result-label">정규 소정시간</span>
+          <span class="result-value" id="flex-regular" style="color:#1B6FE8;font-weight:600;">-</span>
         </div>
         <div class="result-row">
           <span class="result-label">점심 차감</span>
@@ -289,7 +304,7 @@
                 <tr>
                   <th>삭제</th><th>신청일시</th><th>이름</th><th>직무</th>
                   <th>근무날짜</th><th>출근</th><th>퇴근</th><th>근태</th>
-                  <th>저녁</th><th>실근무</th><th>시간외</th><th>사유</th>
+                  <th>저녁</th><th>유연</th><th>실근무</th><th>시간외</th><th>사유</th>
                 </tr>
               </thead>
               <tbody id="admin-tbody"></tbody>
@@ -374,6 +389,6 @@
   </div>
 
 </div>
-<script src="script.js?v=8.9.1"></script>
+<script src="script.js?v=8.10.0"></script>
 </body>
 </html>
