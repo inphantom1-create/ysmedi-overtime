@@ -72,7 +72,7 @@ function loadSubWorkDays() {
     .catch(() => {});
 }
 
-const APP_VERSION = 'v8.10.0';
+const APP_VERSION = 'v8.10.2';
 function updateVersionLabel() {
   const el = document.getElementById('app-version');
   if (el) el.textContent = `${APP_VERSION} · 대체근무일 ${_subWorkDays.length}건 적용`;
@@ -211,7 +211,7 @@ function gasRequest(params, retryCount = 0) {
       } else {
         reject(new Error('요청 시간 초과'));
       }
-    }, 30000);
+    }, noRetry ? 60000 : 30000);
     window[cbName] = (data) => { cleanup(); resolve(data); };
     function cleanup() {
       clearTimeout(timer);
@@ -295,6 +295,8 @@ function gasPostRequest(params, retryCount = 0) {
 
 // GAS에서 신청인 목록 로드 → select 갱신
 function refreshNameSelect() {
+  // 저장된 목록을 즉시 표시(체감 속도 개선) → 서버 응답으로 다시 갱신
+  try { const cached = localStorage.getItem('overtime_members'); if (cached) applyMembersToSelect(JSON.parse(cached)); } catch(e) {}
   gasRequest({ action: 'getMembers' })
     .then(res => {
       const members = (res && res.success && res.members)
@@ -647,6 +649,11 @@ function validateForm() {
     setError('err-time', '퇴근시간은 출근시간보다 늦어야 합니다.', 'start-time');
     valid = false;
   } else { clearError('err-time', 'start-time'); }
+  if (!valid) {
+    const firstErr = document.querySelector('.error');
+    if (firstErr) firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast('⚠️ 빨간색으로 표시된 항목을 확인해 주세요.', 'error');
+  }
   return valid;
 }
 function setError(errId, msg, inputId) {
