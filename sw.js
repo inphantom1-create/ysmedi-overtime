@@ -1,4 +1,4 @@
-const CACHE_NAME = 'overtime-v8.10.0';
+const CACHE_NAME = 'overtime-v8.10.2';
 
 const STATIC_ASSETS = [
   './',
